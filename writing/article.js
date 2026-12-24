@@ -1,6 +1,8 @@
 import {e,icon,btn,a,db,state,saved,persist,get,bookButton,openModal,highlightBox,notify,positionLine,questionTitle} from './ui.js';
 import {model,isChart,fullText,sentenceText,allSlots,wordCount,chain,bilingual,bodyNames} from './model.js';
 import {handbookUrl} from './handbook.js?rev=corpus1';
+import {remaining,defaultDuration,timerRecord,openExportModal,timeSpent,formatSpent} from './export.js';
+export {remaining};
 const current=()=>get(state.detailId);
 const readingEdition=()=>state.sourceEdition || saved.edition;
 const partsFor=d=>model(d,readingEdition());
@@ -28,11 +30,13 @@ function answeredCount(d,parts){
 function chartFigure(d,ev=null,large=false){
  return `<div class="chart-figure ${large?'large':''}"><div class="chart-contain">${large?'':btn(icon('expand',17),'expandChart','figure-zoom','aria-label="放大原图"')}<div class="chart-art"><img src="./${e(d.image)}" alt="${e(d.title)}，${e(d.type)}">${highlightBox(ev)}</div></div>${ev?'<div class="figure-caption"><b>'+e(ev.anchor)+'</b></div>':''}</div>`;
 }
-function question(d){
+function question(d,{writing=false}={}){
  const chart=isChart(d);
  const original=d.november?.prompt;
  const batchPrompt=original && original!==d.prompt ? `<details class="batch-prompt"><summary>11 月题单原题 ${icon('down',14)}</summary><p class="english" lang="en">${e(original)}</p></details>` : '';
- return `<section class="prompt"><div class="box-label">${icon('book',16)} 英文题目 <span lang="en">QUESTION</span></div><p class="english prompt-text" lang="en">${e(d.prompt)}</p><details class="prompt-zh" ${state.readZh?'open':''}><summary>中文题意 ${icon('down',14)}</summary><p>${e(d.q||d.promptZh)}</p></details>${batchPrompt}${chart?chartFigure(d,d.evidence[state.highlight]||null):`<div class="prompt-asks"><span class="ask-label">审题</span><span>${e(d.ask[0])}</span><span>${e(d.ask[1])}</span></div>`}</section>`;
+ const collapsed=writing&&chart&&saved.prefs.chartCollapsed;
+ const chartBlock=chart?(collapsed?`<div class="chart-collapsed">${btn('展开图表','toggleChart','btn small subtle')}</div>`:`${writing?`<div class="chart-toolbar">${btn('收起图表','toggleChart','link-btn')}</div>`:''}${chartFigure(d,d.evidence[state.highlight]||null)}${writing?evidence(d):''}`):'';
+ return `<section class="prompt"><div class="box-label">${icon('book',16)} 英文题目 <span lang="en">QUESTION</span></div><p class="english prompt-text" lang="en">${e(d.prompt)}</p><details class="prompt-zh" ${state.readZh?'open':''}><summary>中文题意 ${icon('down',14)}</summary><p>${e(d.q||d.promptZh)}</p></details>${batchPrompt}${chart?chartBlock:`<div class="prompt-asks"><span class="ask-label">审题</span><span>${e(d.ask[0])}</span><span>${e(d.ask[1])}</span></div>`}</section>`;
 }
 function readToolbar(d){
  return `<div class="work-tabs">${[['read','book','双色范文'],['fill','pen','挖空练习'],['write','timer','限时写作']].map(([k,im,t])=>btn(icon(im,17)+t,'articleTab',state.tab===k?'active':'',`data-value="${k}" aria-pressed="${state.tab===k}"`)).join('')}</div>
@@ -127,12 +131,37 @@ function chartTips(d){
  return `<section class="panel"><div class="panel-heading">${icon('word',18)}<h3>通用句式与替换</h3></div>${a(e(group),handbookUrl('patterns',group),'btn soft wide')}${a('查看'+pos+'替换 '+icon('right',13),handbookUrl('synonyms',pos),'text-link subsection-link')}</section>`;
 }
 function paperSide(d,parts){return `<aside class="article-side"><div class="desktop-inspect">${slotInspector(d,parts)}</div>${vocabulary(d,parts)}${isChart(d)?evidence(d):bodyLogic(d)}${isChart(d)?chartTips(d):''}</aside>`;}
-export function remaining(d){const t=saved.timers[d.id],length=(isChart(d)?20:40)*60;return t?.end?Math.max(0,Math.ceil((t.end-Date.now())/1000)):(t?.left??length);}
 const timeText=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
-export function tick(){const n=document.querySelector('#timeLeft'),d=current();if(!n||!d)return;const left=remaining(d);n.textContent=timeText(left);if(!left&&saved.timers[d.id]?.end){saved.timers[d.id]={left:0};persist();const b=document.querySelector('[data-act="timer"]');if(b)b.textContent='重新计时';notify('练习时间到了，你的草稿已保留。');}}
+export function tick(){
+ const n=document.querySelector('#timeLeft'),d=current();if(!n||!d)return;
+ const left=remaining(d);n.textContent=timeText(left);
+ const warn=left>0&&left<=300;n.classList.toggle('warn',warn);document.querySelector('.timer')?.classList.toggle('warn',warn);
+ if(!left&&saved.timers[d.id]?.end){const rec=timerRecord(d);saved.timers[d.id]={duration:rec.duration,left:0,spent:rec.duration};persist();const b=document.querySelector('[data-act="timer"]');if(b)b.textContent='开始计时';notify('练习时间到了，你的草稿已保留。');}
+}
+function editorPrefs(){
+ const size=saved.prefs.fontSize||'md';
+ return {spell:!!saved.prefs.spellcheck,size};
+}
 function timed(d,parts){
  const text=saved.drafts[d.id]||'',wc=wordCount(text),min=isChart(d)?150:250;
- return `<div class="study-grid writing-grid"><section class="article-sheet"><div class="sheet-head"><div><span class="section-kicker"><span></span> WRITING DESK</span><h2>我的草稿</h2></div><div class="timer"><b id="timeLeft">${timeText(remaining(d))}</b>${btn(saved.timers[d.id]?.end?'暂停':remaining(d)?'开始计时':'重新计时','timer','btn small subtle')}</div></div><label class="sr" for="draft">我的英文作文</label><textarea class="draft english" id="draft" lang="en" placeholder="Write your answer here…">${e(text)}</textarea><div class="draft-footer"><span><b id="wordCounter">${wc}</b> / ${min} 词 · 自动保存在本机</span>${btn(state.showReview?'收起对照':'写完，查看对照','review','btn forest')}</div>${state.showReview?`<div class="compare"><h3>范文对照</h3>${parts.map(p=>`<b>${e(p.label)}</b><p class="english" lang="en">${p.sentences.map(s=>e(sentenceText(s))).join(' ')}</p>`).join('')}</div>`:''}</section>${rubric(d,text)}</div>`;
+ const rec=timerRecord(d),left=remaining(d),mins=Math.round(rec.duration/60);
+ const {spell,size}=editorPrefs();
+ const running=!!saved.timers[d.id]?.end;
+ return `<div class="writing-split"><section class="writing-pane prompt-pane">${question(d,{writing:true})}</section>
+ <section class="writing-pane editor-pane"><div class="article-sheet write-sheet"><div class="sheet-head"><div><span class="section-kicker"><span></span> WRITING DESK</span><h2>我的草稿</h2></div>
+ <div class="timer ${left>0&&left<=300?'warn':''}"><b id="timeLeft">${timeText(left)}</b>
+ ${btn(running?'暂停':left?'开始计时':'开始计时','timer','btn small subtle')}
+ ${btn('重置','timerReset','btn small subtle')}
+ <label class="duration-pick">时长 <input id="timerMinutes" type="number" min="1" max="180" value="${mins}" aria-label="自定义计时分钟"> 分</label></div></div>
+ <div class="editor-toolbar">
+  <div class="font-picks" role="group" aria-label="作文字号">${[['sm','小'],['md','中'],['lg','大']].map(([k,t])=>btn(t,'fontSize','chip'+(size===k?' active':''),`data-value="${k}" aria-pressed="${size===k}"`)).join('')}</div>
+  ${btn(spell?'拼写检查：开':'拼写检查：关','spellToggle','chip'+(spell?' active':''),`aria-pressed="${spell}"`)}
+  <span class="spent-mark">已用 ${formatSpent(timeSpent(d))}</span>
+ </div>
+ <label class="sr" for="draft">我的英文作文</label><textarea class="draft english size-${size}" id="draft" lang="en" spellcheck="${spell?'true':'false'}" placeholder="Write your answer here…">${e(text)}</textarea>
+ <div class="draft-footer"><span><b id="wordCounter">${wc}</b> / ${min} 词 · 自动保存在本机</span><div class="draft-actions">${btn('交给老师批改','exportDraft','btn small subtle',`data-id="${d.id}"`)}${btn(state.showReview?'收起对照':'写完，查看对照','review','btn forest')}</div></div>
+ ${state.showReview?`<div class="compare"><h3>范文对照</h3>${parts.map(p=>`<b>${e(p.label)}</b><p class="english" lang="en">${p.sentences.map(s=>e(sentenceText(s))).join(' ')}</p>`).join('')}</div>`:''}
+ <details class="write-rubric"><summary>四项写作自查</summary>${rubric(d,text)}</details></div></section></div>`;
 }
 function rubric(d,text){
  const chart=isChart(d);
@@ -146,7 +175,8 @@ export function article(d){
  if(!d)return '';
  const parts=partsFor(d),chart=isChart(d);
  const breadcrumb=d.november ? a('11 月题单','#/bank/2/november')+' '+icon('right',13)+' 第 '+d.november.number+' 题' : (chart?'小作文':'大作文');
- return `<div class="shell secondary-page detail-page"><div class="crumb">${a('分类题库','#/bank/'+(chart?1:2))} ${icon('right',13)} ${breadcrumb}</div><div class="article-title"><div><div class="section-kicker"><span></span> TASK ${chart?1:2} <i></i> ${e(d.type)} · ${e(d.topic)}</div><h1>${questionTitle(d)}</h1></div>${bookButton(d,true)}</div><div class="detail-position"><b>${chart?'写作重点':'范文立场'}</b>${positionLine(d)}</div>${question(d)}${readToolbar(d)}${state.tab==='write'?timed(d,parts):`<div class="study-grid">${studyBody(d,parts)}${paperSide(d,parts)}</div>`}</div>`;
+ const write=state.tab==='write';
+ return `<div class="shell secondary-page detail-page${write?' write-page':''}"><div class="crumb">${a('分类题库','#/bank/'+(chart?1:2))} ${icon('right',13)} ${breadcrumb}</div><div class="article-title"><div><div class="section-kicker"><span></span> TASK ${chart?1:2} <i></i> ${e(d.type)} · ${e(d.topic)}</div><h1>${questionTitle(d)}</h1></div>${bookButton(d,true)}</div>${write?'':`<div class="detail-position"><b>${chart?'写作重点':'范文立场'}</b>${positionLine(d)}</div>${question(d)}`}${readToolbar(d)}${write?timed(d,parts):`<div class="study-grid">${studyBody(d,parts)}${paperSide(d,parts)}</div>`}</div>`;
 }
 export function articleInput(el){
  const d=current();if(!d)return false;
@@ -191,7 +221,21 @@ export function articleAction(act,el,render){
  case 'showSlotHint':state.openHint=!state.openHint;break;
  case 'evidence':state.highlight=Number(el.dataset.idx);openModal('图面证据',chartFigure(d,d.evidence[state.highlight],true)+'<p class="evidence-detail">'+e(d.evidence[state.highlight].detail)+'</p>','figure-dialog');render();return true;
  case 'expandChart':openModal('原图 · '+d.title,chartFigure(d,d.evidence[state.highlight],true),'figure-dialog');return true;
- case 'timer':{const left=remaining(d);saved.timers[d.id]=saved.timers[d.id]?.end?{left}:{end:Date.now()+1000*(left||(isChart(d)?20:40)*60)};persist();break;}
+ case 'timer':{
+  const rec=timerRecord(d),left=remaining(d);
+  if(saved.timers[d.id]?.end)saved.timers[d.id]={duration:rec.duration,left,spent:Math.max(0,rec.duration-left)};
+  else saved.timers[d.id]={duration:rec.duration,end:Date.now()+1000*(left||rec.duration),spent:rec.spent};
+  persist();break;
+ }
+ case 'timerReset':{
+  const rec=timerRecord(d);
+  saved.timers[d.id]={duration:rec.duration,left:rec.duration,spent:0};
+  persist();notify('计时已重置');break;
+ }
+ case 'fontSize':saved.prefs.fontSize=el.dataset.value;persist();break;
+ case 'spellToggle':saved.prefs.spellcheck=!saved.prefs.spellcheck;persist();break;
+ case 'toggleChart':saved.prefs.chartCollapsed=!saved.prefs.chartCollapsed;persist();break;
+ case 'exportDraft':openExportModal(el.dataset.id||d.id);return true;
  case 'review':state.showReview=!state.showReview;break;
  case 'templateGuide':{
   const parts=partsFor(d);
