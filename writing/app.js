@@ -1,16 +1,17 @@
-import {state,saved,persist,db,route,e,get,icon,a,btn,mark,touch,navigate} from './ui.js';
+import {state,saved,persist,db,route,get,a,mark,touch,navigate} from './ui.js';
 import {validBody} from './model.js';
-import {catalog,mine,setBank,updateResults,info} from './catalog.js?rev=corpus1';
-import {article,articleAction,articleInput,tick,selectSourceSlot} from './article.js?rev=corpus1';
+import {catalog,mine,setBank,updateResults,info} from './catalog.js?rev=yiming1';
+import {article,articleAction,articleInput,tick,selectSourceSlot,syncWorkTabs} from './article.js?rev=yiming1';
 import {logic,handlePractice} from './practice.js';
-import {language,configureHandbook,handleHandbook,updateHandSearch,handbookUrl} from './handbook.js?rev=corpus1';
+import {language,configureHandbook,handleHandbook,updateHandSearch,handbookUrl} from './handbook.js?rev=yiming1';
 import {corpus,corpusAction,corpusChange,corpusInput} from './corpus.js';
+import {exportHomework,backupAll,restoreFromFile,timerRecord,defaultDuration} from './export.js';
 const mount=document.querySelector('#app');
 const modal=document.querySelector('#modal');
-const menu=[['题库','grid','#/','bank'],['逻辑链','chain','#/logic','logic'],['语料库','stack','#/corpus','corpus'],['表达手册','word','#/language','language'],['我的练习','bookmark','#/mine','mine']];
-function header(active){return `<header class="site-header"><div class="shell nav-shell"><a class="brand" href="#/" aria-label="Ruby 写作室首页"><img src="./assets/mark.svg" alt="" width="37" height="37"><span class="brand-text"><em>Ruby</em> 写作室</span></a><nav class="main-nav" aria-label="主导航">${menu.map(([name,im,url,k])=>`<a class="nav-link ${active===k?'active':''}" href="${url}" ${active===k?'aria-current="page"':''}>${icon(im,17)}${name}</a>`).join('')}</nav></div></header>`;}
-function footer(){return `<footer class="site-footer"><div class="shell"><span>Ruby 写作室 · IELTS Academic Writing</span>${btn('练习室说明','info','link-btn')}</div></footer>`;}
-function titleText(x){document.title=x==='雅思写作练习室'?x+' · Ruby':x+' · Ruby 写作室';}
+const menu=[['题库','#/','bank'],['逻辑链','#/logic','logic'],['语料库','#/corpus','corpus'],['表达手册','#/language','language'],['我的练习','#/mine','mine']];
+function header(active){return `<header class="site-header"><div class="shell nav-shell"><a class="brand" href="#/" aria-label="壹名教育写作练习室首页"><span class="brand-text"><strong>壹名教育</strong><small>IELTS PRACTICE CENTER</small></span></a><nav class="main-nav" aria-label="主导航">${menu.map(([name,url,k])=>`<a class="nav-link ${active===k?'active':''}" href="${url}" ${active===k?'aria-current="page"':''}>${name}</a>`).join('')}</nav><button type="button" class="nav-help" data-act="info">说明</button></div></header>`;}
+function footer(){return `<footer class="site-footer"><div class="shell"><span>壹名教育</span></div></footer>`;}
+function titleText(x){document.title=x==='雅思写作练习室'?x+' · 壹名教育':x+' · 壹名教育写作';}
 function render(){
  const [view,id='']=route();let body='',title='雅思写作练习室',active='bank';
  if(view==='task'){
@@ -22,7 +23,16 @@ function render(){
  else if(view==='mine'){body=mine();active='mine';title='我的练习';}
  else if(view==='language'){body=language();active='language';title=state.handLane==='topics'?'大作文话题词组':'小作文'+(state.handLane==='patterns'?'句式':'同义替换');}
  else{body=catalog(view!=='bank');if(state.collection==='november')title='11 月大作文题单';}
- mount.innerHTML=header(active)+'<main id="main" tabindex="-1">'+body+'</main>'+footer();titleText(title);
+ const writing=view==='task'&&state.tab==='write'&&get(id);
+ document.body.classList.toggle('writing-mode',!!writing);
+ document.body.dataset.editor=saved.prefs.fontSize||'md';
+ mount.innerHTML=header(active)+'<main id="main" tabindex="-1">'+body+'</main>'+(writing?'':footer());titleText(title);
+ if(view==='task'&&get(id)){
+  const stage=document.querySelector('.study-stage');
+  if(state.tabMotion&&stage)stage.classList.add('is-entering');
+  syncWorkTabs({animate:!!state.tabMotion,from:state.tabFrom||null});
+  state.tabMotion=false;state.tabFrom=null;
+ }
 }
 function go(){
  if(modal.open)modal.close();
@@ -41,6 +51,7 @@ function go(){
  if(sourceParagraph!==undefined)document.getElementById('para-'+sourceParagraph)?.scrollIntoView({block:'start'});
  else window.scrollTo(0,0);
 }
+function studentName(){return document.querySelector('#studentName')?.value??saved.prefs.studentName;}
 document.addEventListener('click',event=>{
  if(event.target===modal){modal.close();return;}
  const skip=event.target.closest('.skip');if(skip){event.preventDefault();document.querySelector('#main')?.focus();return;}
@@ -57,6 +68,10 @@ document.addEventListener('click',event=>{
  if(act==='resetFilter'){setBank(state.bank,state.collection);render();return;}
  if(act==='page'){state.page=Number(el.dataset.page);updateResults();document.querySelector('.catalog-controls')?.scrollIntoView({block:'start'});return;}
  if(act==='mineTab'){state.mine=el.dataset.value;render();return;}
+ if(act==='backupAll'){backupAll();return;}
+ if(act==='restorePick'){document.querySelector('#restoreFile')?.click();return;}
+ if(act==='exportDraft'){import('./export.js').then(m=>m.openExportModal(el.dataset.id||state.detailId));return;}
+ if(act==='exportDoc'||act==='exportTxt'||act==='exportPrint'){exportHomework(el.dataset.id,act==='exportTxt'?'txt':act==='exportPrint'?'print':'doc',studentName());modal.close();return;}
  if(route()[0]==='corpus'&&corpusAction(act,el))return;
  if(route()[0]==='task'&&articleAction(act,el,render))return;
  if(route()[0]==='language'&&handleHandbook(act,el))return;
@@ -69,6 +84,7 @@ document.addEventListener('input',ev=>{
  if(t.id==='bankSearch'){state.search=t.value;state.page=1;updateResults();return;}
  if(t.id==='langSearch'){updateHandSearch(t.value);return;}
  if(t.id==='logicAnswer'){saved.logicAnswers[t.dataset.key]=t.value;persist();return;}
+ if(t.id==='studentName'){saved.prefs.studentName=t.value;persist();return;}
  articleInput(t);
 });
 document.addEventListener('change',ev=>{
@@ -78,6 +94,15 @@ document.addEventListener('change',ev=>{
  if(t.id==='handGroup'){navigate(handbookUrl(state.handLane,t.value));}
  if(t.id==='logicSelect'){navigate('#/logic/'+t.value+'@'+validBody(get(t.value),t.dataset.body));}
  if(t.matches('[data-check]')&&state.detailId){(saved.checks[state.detailId]??={})[t.dataset.check]=t.checked;persist();}
+ if(t.id==='timerMinutes'&&state.detailId){
+  const d=get(state.detailId);if(!d)return;
+  const mins=Math.min(180,Math.max(1,Number(t.value)||Math.round(defaultDuration(d)/60)));
+  const rec=timerRecord(d),duration=mins*60;
+  const running=!!saved.timers[d.id]?.end;
+  saved.timers[d.id]=running?{duration,end:Date.now()+duration*1000,spent:0}:{duration,left:duration,spent:0};
+  persist();render();
+ }
+ if(t.id==='restoreFile'){restoreFromFile(t.files?.[0]);t.value='';}
 });
 document.addEventListener('toggle',ev=>{
  const t=ev.target;
@@ -87,8 +112,13 @@ document.addEventListener('toggle',ev=>{
  if(t.dataset?.phraseIndex!==undefined)state.phraseOpen[t.dataset.phraseIndex]=t.open;
 },true);
 window.addEventListener('hashchange',go);setInterval(tick,500);
+window.addEventListener('resize',()=>syncWorkTabs());
+if(window.ResizeObserver){
+ const tabResize=new ResizeObserver(()=>syncWorkTabs());
+ const watchTabs=()=>{const rail=document.querySelector('.work-tabs');if(rail)tabResize.observe(rail);};
+ new MutationObserver(watchTabs).observe(mount,{childList:true,subtree:true});
+}
 try{
- // Use the entry module's bank revision for the data request on static hosts.
  const bankUrl=new URL('./data.json',import.meta.url);
  bankUrl.search=new URL(import.meta.url).search;
  const reply=await fetch(bankUrl,{cache:'no-cache'});
@@ -96,4 +126,3 @@ try{
  Object.assign(db,await reply.json());
  go();
 }catch(err){console.error(err);mount.innerHTML=header('bank')+'<main class="shell secondary-page"><h1>题库暂时没有打开</h1><p>请刷新页面重新加载。</p><button type="button" class="btn forest" id="retry">重新加载</button></main>';document.querySelector('#retry').onclick=()=>location.reload();}
-

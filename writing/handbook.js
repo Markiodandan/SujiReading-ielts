@@ -1,4 +1,4 @@
-import {e, icon, btn, a, state, emptyView} from './ui.js';
+import {e, icon, btn, a, state, emptyView, sectionHead} from './ui.js';
 import {topics, patterns, synonyms} from './handbook-data.js';
 
 const roles = ['现象与成因', '影响与权衡', '措施与对策'];
@@ -57,7 +57,7 @@ function taskSwitcher(isEssay) {
 export function language() {
   const lane = state.handLane, meta = lanes[lane], isEssay = lane === 'topics';
   return `<div class="shell secondary-page hand-page">
-    <div class="section-kicker"><span></span> WRITING HANDBOOK</div><h1>写作表达手册</h1>
+    ${sectionHead({index:'04',eyebrow:'WRITING HANDBOOK',title:'写作表达手册',subtitle:isEssay?'按话题查词组，看看每个搭配怎样写进一句论证。':'按写作场景查句式，按词性比较近义词的搭配和语气。'})}
     <div class="hand-intro"><p class="lede">${isEssay ? '按话题查词组，看看每个搭配怎样写进一句论证。' : '按写作场景查句式，按词性比较近义词的搭配和语气。'}</p>${taskSwitcher(isEssay)}</div>
     ${isEssay?'<a class="cu-entry" href="#/corpus">查看大作文语料库与用法频次</a>':''}
     <div class="hand-tools">

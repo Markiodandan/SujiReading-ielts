@@ -1,4 +1,4 @@
-import {e,icon,db,saved,route} from './ui.js';
+import {e,icon,db,saved,route,sectionHead} from './ui.js';
 import {caseNotes} from './corpus-examples.js';
 import {essayTypes} from './model.js';
 import {essayFrames,sourceSlots} from './essay-frames.js';
@@ -53,9 +53,7 @@ function scopeBar(s) {
 }
 export function corpus() {
   const s=current(),idx=bank();
-  return `<div class="shell secondary-page cu-page"><header class="cu-header"><div><div class="section-kicker"><span></span> TASK 2 · WRITING CORPUS</div><h1>大作文语料库</h1>
-    <p>从题干改写到让步回应，逐空对照范文里的实际写法。</p></div>
-    <div class="cu-stats"><div><strong>${idx.records.length}</strong><span>篇范文</span></div><div><strong>${familyById.size}</strong><span>组话题观点</span></div></div></header>
+  return `<div class="shell secondary-page cu-page">${sectionHead({index:'03',eyebrow:'TASK 2 WRITING CORPUS',title:'大作文语料库',subtitle:'从题干改写到让步回应，逐空对照范文里的实际写法。'})}<div class="cu-stats-line"><span><b>${idx.records.length}</b> 篇范文</span><span><b>${familyById.size}</b> 组话题观点</span></div>
     <nav class="cu-tabs" aria-label="语料库栏目">${views.map(([v,title,im])=>`<a href="${e(tabUrl(s,v))}" ${s.view===v?'aria-current="page"':''}>${icon(im,18)}${title}</a>`).join('')}</nav>
     ${scopeBar(s)}<div id="corpusResults">${results(s)}</div>
     <details class="cu-method"><summary>频次怎样统计？</summary><p>一题算一篇，两版模板共用的填法只计一次。话题筛选包含主话题及细分标签，同一篇可能属于多个话题。改写、举例、顾虑和回应各取该篇的主要写法。话题观点分别标记两个主体段，同一篇的两段都命中时计一篇。</p>
