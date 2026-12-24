@@ -1,9 +1,9 @@
 import {state,saved,persist,db,route,get,a,mark,touch,navigate} from './ui.js';
 import {validBody} from './model.js';
-import {catalog,mine,setBank,updateResults,info} from './catalog.js?rev=yiming1';
-import {article,articleAction,articleInput,tick,selectSourceSlot,syncWorkTabs} from './article.js?rev=yiming1';
-import {logic,handlePractice} from './practice.js';
-import {language,configureHandbook,handleHandbook,updateHandSearch,handbookUrl} from './handbook.js?rev=yiming1';
+import {catalog,mine,setBank,updateResults,info} from './catalog.js?rev=yiming2';
+import {article,articleAction,articleInput,tick,selectSourceSlot,syncWorkTabs} from './article.js?rev=yiming2';
+import {logic,handlePractice,logicInput,syncLogicTabs,logicTabSlideBox} from './practice.js?rev=yiming2';
+import {language,configureHandbook,handleHandbook,updateHandSearch,handbookUrl} from './handbook.js?rev=yiming2';
 import {corpus,corpusAction,corpusChange,corpusInput} from './corpus.js';
 import {exportHomework,backupAll,restoreFromFile,timerRecord,defaultDuration} from './export.js';
 const mount=document.querySelector('#app');
@@ -33,6 +33,10 @@ function render(){
   syncWorkTabs({animate:!!state.tabMotion,from:state.tabFrom||null});
   state.tabMotion=false;state.tabFrom=null;
  }
+ if(view==='logic'){
+  syncLogicTabs({animate:!!state.logicTabMotion,from:state.logicTabFrom||null});
+  state.logicTabMotion=false;state.logicTabFrom=null;
+ }
 }
 function go(){
  if(modal.open)modal.close();
@@ -46,7 +50,10 @@ function go(){
  if(view==='bank'&&(id==='1'||id==='2'))setBank(Number(id),mode);
  else if(!view&&state.collection)setBank(2);
  if(view==='language')configureHandbook(route().slice(1));
+ const logicFrom=view==='logic'&&document.querySelector('.logic-tabs')?logicTabSlideBox():null;
  state.logicRevealed=false;
+ state.logicTabMotion=!!logicFrom;
+ state.logicTabFrom=logicFrom;
  render();
  if(sourceParagraph!==undefined)document.getElementById('para-'+sourceParagraph)?.scrollIntoView({block:'start'});
  else window.scrollTo(0,0);
@@ -83,7 +90,7 @@ document.addEventListener('input',ev=>{
  if(corpusInput(t))return;
  if(t.id==='bankSearch'){state.search=t.value;state.page=1;updateResults();return;}
  if(t.id==='langSearch'){updateHandSearch(t.value);return;}
- if(t.id==='logicAnswer'){saved.logicAnswers[t.dataset.key]=t.value;persist();return;}
+ if(logicInput(t))return;
  if(t.id==='studentName'){saved.prefs.studentName=t.value;persist();return;}
  articleInput(t);
 });
@@ -112,10 +119,13 @@ document.addEventListener('toggle',ev=>{
  if(t.dataset?.phraseIndex!==undefined)state.phraseOpen[t.dataset.phraseIndex]=t.open;
 },true);
 window.addEventListener('hashchange',go);setInterval(tick,500);
-window.addEventListener('resize',()=>syncWorkTabs());
+window.addEventListener('resize',()=>{syncWorkTabs();syncLogicTabs();});
 if(window.ResizeObserver){
- const tabResize=new ResizeObserver(()=>syncWorkTabs());
- const watchTabs=()=>{const rail=document.querySelector('.work-tabs');if(rail)tabResize.observe(rail);};
+ const tabResize=new ResizeObserver(()=>{syncWorkTabs();syncLogicTabs();});
+ const watchTabs=()=>{
+  const work=document.querySelector('.work-tabs');if(work)tabResize.observe(work);
+  const logicRail=document.querySelector('.logic-tabs');if(logicRail)tabResize.observe(logicRail);
+ };
  new MutationObserver(watchTabs).observe(mount,{childList:true,subtree:true});
 }
 try{
