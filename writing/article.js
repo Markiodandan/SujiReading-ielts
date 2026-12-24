@@ -3,6 +3,44 @@ import {model,isChart,fullText,sentenceText,allSlots,wordCount,chain,bilingual,b
 import {handbookUrl} from './handbook.js?rev=corpus1';
 import {remaining,defaultDuration,timerRecord,openExportModal,timeSpent,formatSpent} from './export.js';
 export {remaining};
+let tabSlide=null;
+let tabAnimating=false;
+const reduceMotion=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function placeIndicator(rail,indicator,box,animate){
+ const apply=()=>{
+  indicator.style.width=box.w+'px';
+  indicator.style.transform='translateX('+box.x+'px)';
+ };
+ if(!animate||reduceMotion()){
+  indicator.style.transition='none';
+  apply();
+  indicator.getBoundingClientRect();
+  indicator.style.transition='';
+  return;
+ }
+ apply();
+}
+export function syncWorkTabs({animate=false,from=null}={}){
+ const rail=document.querySelector('.work-tabs');
+ const indicator=rail?.querySelector('.work-tab-indicator');
+ const active=rail?.querySelector('button.active');
+ if(!rail||!indicator||!active)return;
+ if(tabAnimating&&!animate)return;
+ const railBox=rail.getBoundingClientRect();
+ const btnBox=active.getBoundingClientRect();
+ const next={x:btnBox.left-railBox.left,w:btnBox.width};
+ if(animate&&from&&!reduceMotion()){
+  tabAnimating=true;
+  placeIndicator(rail,indicator,from,false);
+  requestAnimationFrame(()=>{
+   placeIndicator(rail,indicator,next,true);
+   clearTimeout(syncWorkTabs.timer);
+   syncWorkTabs.timer=setTimeout(()=>{tabAnimating=false;},460);
+  });
+ }else placeIndicator(rail,indicator,next,false);
+ tabSlide=next;
+}
+export function workTabSlide(){return tabSlide;}
 const current=()=>get(state.detailId);
 const readingEdition=()=>state.sourceEdition || saved.edition;
 const partsFor=d=>model(d,readingEdition());
@@ -39,10 +77,11 @@ function question(d,{writing=false}={}){
  return `<section class="prompt"><div class="box-label">${icon('book',16)} 英文题目 <span lang="en">QUESTION</span></div><p class="english prompt-text" lang="en">${e(d.prompt)}</p><details class="prompt-zh" ${state.readZh?'open':''}><summary>中文题意 ${icon('down',14)}</summary><p>${e(d.q||d.promptZh)}</p></details>${batchPrompt}${chart?chartBlock:`<div class="prompt-asks"><span class="ask-label">审题</span><span>${e(d.ask[0])}</span><span>${e(d.ask[1])}</span></div>`}</section>`;
 }
 function readToolbar(d){
- return `<div class="work-tabs">${[['read','book','双色范文'],['fill','pen','挖空练习'],['write','timer','限时写作']].map(([k,im,t])=>btn(icon(im,17)+t,'articleTab',state.tab===k?'active':'',`data-value="${k}" aria-pressed="${state.tab===k}"`)).join('')}</div>
+ const tabs=[['read','01','book','双色范文'],['fill','02','pen','挖空练习'],['write','03','timer','限时写作']];
+ return `<div class="study-switch"><div class="work-tabs" role="tablist" aria-label="练习模式"><span class="work-tab-indicator" aria-hidden="true"></span>${tabs.map(([k,n,im,t])=>btn(`<span class="work-tab-index">${n}</span>${icon(im,16)}<span class="work-tab-label">${t}</span>`,'articleTab',state.tab===k?'active':'',`data-value="${k}" role="tab" aria-selected="${state.tab===k}" aria-pressed="${state.tab===k}"`)).join('')}</div>
  <div class="article-tools"><div class="edition-pick" aria-label="模板版本">${[['full','完整版'],['simple','简易版']].map(([k,t])=>btn(t,'edition',readingEdition()===k?'active':'',`data-value="${k}" aria-pressed="${readingEdition()===k}"`)).join('')}</div>
  ${state.tab!=='write'?`<div class="sample-legend"><span><i></i>固定模板</span><span><i></i>本题填充</span></div>`:''}
- <div class="edition-links">${state.tab!=='write'?btn('本题表达','toVocabulary','link-btn'):''}${btn('模板说明','templateGuide','link-btn muted')}</div></div>`;
+ <div class="edition-links">${state.tab!=='write'?btn('本题表达','toVocabulary','link-btn'):''}${btn('模板说明','templateGuide','link-btn muted')}</div></div></div>`;
 }
 function piecesHTML(d,s,fill){
  return s.pieces.map(w=>{
@@ -176,7 +215,7 @@ export function article(d){
  const parts=partsFor(d),chart=isChart(d);
  const breadcrumb=d.november ? a('11 月题单','#/bank/2/november')+' '+icon('right',13)+' 第 '+d.november.number+' 题' : (chart?'小作文':'大作文');
  const write=state.tab==='write';
- return `<div class="shell secondary-page detail-page${write?' write-page':''}"><div class="crumb">${a('分类题库','#/bank/'+(chart?1:2))} ${icon('right',13)} ${breadcrumb}</div><div class="article-title"><div><div class="section-kicker"><span></span> TASK ${chart?1:2} <i></i> ${e(d.type)} · ${e(d.topic)}</div><h1>${questionTitle(d)}</h1></div>${bookButton(d,true)}</div>${write?'':`<div class="detail-position"><b>${chart?'写作重点':'范文立场'}</b>${positionLine(d)}</div>${question(d)}`}${readToolbar(d)}${write?timed(d,parts):`<div class="study-grid">${studyBody(d,parts)}${paperSide(d,parts)}</div>`}</div>`;
+ return `<div class="shell secondary-page detail-page${write?' write-page':''}"><div class="crumb">${a('分类题库','#/bank/'+(chart?1:2))} ${icon('right',13)} ${breadcrumb}</div><div class="article-title"><div><div class="section-kicker"><span></span> TASK ${chart?1:2} <i></i> ${e(d.type)} · ${e(d.topic)}</div><h1>${questionTitle(d)}</h1></div>${bookButton(d,true)}</div>${write?'':`<div class="detail-position"><b>${chart?'写作重点':'范文立场'}</b>${positionLine(d)}</div>${question(d)}`}${readToolbar(d)}<div class="study-stage" data-tab="${state.tab}">${write?timed(d,parts):`<div class="study-grid">${studyBody(d,parts)}${paperSide(d,parts)}</div>`}</div></div>`;
 }
 export function articleInput(el){
  const d=current();if(!d)return false;
@@ -191,7 +230,7 @@ export function articleInput(el){
 export function articleAction(act,el,render){
  const d=current();if(!d)return false;
  switch(act){
- case 'articleTab':state.tab=el.dataset.value;state.selected=state.tab==='fill'?(state.selected||allSlots(partsFor(d))[0]?.key||''):'';state.openHint=false;break;
+ case 'articleTab':state.tabMotion=state.tab!==el.dataset.value;state.tabFrom=workTabSlide();state.tab=el.dataset.value;state.selected=state.tab==='fill'?(state.selected||allSlots(partsFor(d))[0]?.key||''):'';state.openHint=false;break;
  case 'edition':{
   const previous=slot(d,partsFor(d));
   state.sourceEdition='';

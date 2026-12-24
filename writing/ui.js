@@ -27,7 +27,7 @@ export function replaceSaved(record){
  persist();
 }
 export const db={essays:[],charts:[]};
-export const state={bank:2,collection:'',type:'',topic:'',search:'',page:1,per:9,detailId:'',tab:'read',selected:'',translated:{},phraseOpen:{},phraseMore:false,openHint:false,readZh:false,showReview:false,logicBody:0,highlight:null,logicRevealed:false,handLane:'topics',handGroup:'教育',handQuery:'',handRole:'',handLimit:24,mine:'收藏题目'};
+export const state={bank:2,collection:'',type:'',topic:'',search:'',page:1,per:9,detailId:'',tab:'read',selected:'',translated:{},phraseOpen:{},phraseMore:false,openHint:false,readZh:false,showReview:false,logicBody:0,highlight:null,logicRevealed:false,handLane:'topics',handGroup:'教育',handQuery:'',handRole:'',handLimit:24,mine:'收藏题目',tabMotion:false,tabFrom:null};
 export const all=()=>[...db.essays,...db.charts];
 export const get=id=>db.essays.find(x=>x.id===id)||db.charts.find(x=>x.id===id);
 export function notify(msg){const n=document.querySelector('#notice');if(!n)return;n.textContent=msg;n.classList.add('visible');clearTimeout(notify.timer);notify.timer=setTimeout(()=>n.classList.remove('visible'),1900);}

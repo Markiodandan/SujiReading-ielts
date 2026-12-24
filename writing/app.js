@@ -1,7 +1,7 @@
 import {state,saved,persist,db,route,get,a,mark,touch,navigate} from './ui.js';
 import {validBody} from './model.js';
 import {catalog,mine,setBank,updateResults,info} from './catalog.js?rev=yiming1';
-import {article,articleAction,articleInput,tick,selectSourceSlot} from './article.js?rev=yiming1';
+import {article,articleAction,articleInput,tick,selectSourceSlot,syncWorkTabs} from './article.js?rev=yiming1';
 import {logic,handlePractice} from './practice.js';
 import {language,configureHandbook,handleHandbook,updateHandSearch,handbookUrl} from './handbook.js?rev=yiming1';
 import {corpus,corpusAction,corpusChange,corpusInput} from './corpus.js';
@@ -27,6 +27,12 @@ function render(){
  document.body.classList.toggle('writing-mode',!!writing);
  document.body.dataset.editor=saved.prefs.fontSize||'md';
  mount.innerHTML=header(active)+'<main id="main" tabindex="-1">'+body+'</main>'+(writing?'':footer());titleText(title);
+ if(view==='task'&&get(id)){
+  const stage=document.querySelector('.study-stage');
+  if(state.tabMotion&&stage)stage.classList.add('is-entering');
+  syncWorkTabs({animate:!!state.tabMotion,from:state.tabFrom||null});
+  state.tabMotion=false;state.tabFrom=null;
+ }
 }
 function go(){
  if(modal.open)modal.close();
@@ -106,6 +112,12 @@ document.addEventListener('toggle',ev=>{
  if(t.dataset?.phraseIndex!==undefined)state.phraseOpen[t.dataset.phraseIndex]=t.open;
 },true);
 window.addEventListener('hashchange',go);setInterval(tick,500);
+window.addEventListener('resize',()=>syncWorkTabs());
+if(window.ResizeObserver){
+ const tabResize=new ResizeObserver(()=>syncWorkTabs());
+ const watchTabs=()=>{const rail=document.querySelector('.work-tabs');if(rail)tabResize.observe(rail);};
+ new MutationObserver(watchTabs).observe(mount,{childList:true,subtree:true});
+}
 try{
  const bankUrl=new URL('./data.json',import.meta.url);
  bankUrl.search=new URL(import.meta.url).search;
